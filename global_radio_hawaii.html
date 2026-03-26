@@ -1,0 +1,863 @@
+
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>golbal radio</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <style>
+    :root {
+      --bg: #fff9ef;
+      --bg2: #dff7ff;
+      --panel: rgba(255,255,255,.82);
+      --panel2: rgba(255,255,255,.72);
+      --line: rgba(55, 185, 201, .18);
+      --text: #225b63;
+      --muted: #5d8d92;
+      --good: #ff6f91;
+      --warn: #ffc857;
+      --accent: #1fc8c8;
+      --accent2: #ffb84d;
+      --radius: 24px;
+      --shadow: 0 18px 40px rgba(42, 170, 188, .16);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Arial, "Microsoft YaHei", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 12% 14%, rgba(255,233,167,.9) 0, rgba(255,233,167,0) 20%),
+        radial-gradient(circle at 88% 15%, rgba(255,154,118,.82) 0, rgba(255,154,118,0) 22%),
+        radial-gradient(circle at 20% 78%, rgba(0,214,201,.35) 0, rgba(0,214,201,0) 24%),
+        radial-gradient(circle at 80% 78%, rgba(111,221,255,.38) 0, rgba(111,221,255,0) 24%),
+        linear-gradient(180deg, #7fe8ff 0%, #9cf3ff 18%, #ffe6a6 55%, #ffbe7a 100%);
+      min-height: 100vh;
+      position: relative;
+      overflow-x: hidden;
+    }
+    body::before, body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+    body::before {
+      background-image:
+        radial-gradient(circle at 10% 12%, rgba(255,255,255,.95) 0 2px, transparent 3px),
+        radial-gradient(circle at 24% 76%, rgba(255,255,255,.92) 0 2px, transparent 3px),
+        radial-gradient(circle at 76% 22%, rgba(255,255,255,.96) 0 2px, transparent 3px),
+        radial-gradient(circle at 90% 66%, rgba(255,255,255,.9) 0 2px, transparent 3px),
+        radial-gradient(circle at 56% 50%, rgba(255,255,255,.9) 0 2px, transparent 3px),
+        radial-gradient(circle at 16% 34%, rgba(255,183,77,.45) 0 10px, transparent 11px),
+        radial-gradient(circle at 84% 28%, rgba(0,198,178,.25) 0 12px, transparent 13px);
+      opacity: .85;
+    }
+    body::after {
+      background:
+        linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,0) 30%),
+        radial-gradient(circle at 50% 110%, rgba(255,255,255,.4) 0 18%, rgba(255,255,255,0) 19%),
+        linear-gradient(135deg, rgba(255,255,255,.12), rgba(255,255,255,0));
+      backdrop-filter: blur(1px);
+    }
+    .container { width: min(1460px, calc(100% - 24px)); margin: 0 auto; padding: 20px 0 36px; position: relative; z-index: 1; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(14px);
+    }
+    .hero { display: grid; grid-template-columns: 1.2fr .8fr; gap: 16px; margin-bottom: 16px; }
+    .hero-main, .hero-side, .section { padding: 20px; }
+    h1 { margin: 0 0 10px; font-size: 34px; line-height: 1.15; color: #0f7c86; text-shadow: 0 2px 0 rgba(255,255,255,.4); }
+    h1::after { content: " ☼ 🌺 🏝️"; color: #ff7a59; font-size: .72em; }
+    .subtitle { color: var(--muted); line-height: 1.8; margin-bottom: 16px; }
+    .hero-tags, .meta-row, .pill-row, .actions, .toolbar, .player-actions, .tabs, .toolbar2 {
+      display: flex; flex-wrap: wrap; gap: 10px;
+    }
+    .tag, .pill, .badge, .chip {
+      padding: 7px 11px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255,255,255,.66); font-size: 12px;
+    }
+    .chip { border-color: rgba(255,111,169,.34); background: rgba(255,111,169,.12); color: #c94c83; }
+    .player-shell {
+      margin-top: 18px; padding: 16px; border-radius: 20px; border: 1px solid var(--line);
+      background: linear-gradient(135deg, rgba(255,255,255,.82), rgba(246,241,255,.74));
+    }
+    .player-top { display: grid; grid-template-columns: 72px 1fr auto; gap: 14px; align-items: center; }
+    .station-logo, .station-avatar {
+      display: grid; place-items: center; font-weight: 800; color: white;
+      background: linear-gradient(135deg, #ff9966, #ffd166 45%, #14c8c8);
+      box-shadow: 0 10px 20px rgba(170,150,255,.25);
+    }
+    .station-logo { width: 72px; height: 72px; border-radius: 22px; font-size: 22px; }
+    .player-actions { justify-content: flex-end; align-items: center; }
+    audio { width: 100%; margin-top: 14px; border-radius: 14px; }
+    .status { margin-top: 10px; min-height: 18px; color: #7a73a0; font-size: 13px; line-height: 1.7; }
+    .input, .select, .btn, .tab-btn, .fav-btn, .play-btn, .ghost-btn, .side-btn {
+      min-height: 42px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.68); color: var(--text); padding: 0 12px; font-size: 14px; cursor: pointer;
+      box-shadow: 0 6px 18px rgba(170, 150, 255, .08);
+    }
+    .btn, .tab-btn, .play-btn, .side-btn { font-weight: 700; }
+    .play-btn, .btn {
+      background: linear-gradient(135deg, rgba(255,163,102,.24), rgba(31,200,200,.22));
+    }
+    .fav-btn.active, .tab-btn.active {
+      background: rgba(255,138,80,.18); border-color: rgba(255,138,80,.45); color: #d8642d; box-shadow: 0 0 0 1px rgba(255,138,80,.14);
+    }
+    .input { width: 240px; }
+    .select { width: 170px; }
+    .select.wide { width: 230px; }
+    .main-layout { display: grid; grid-template-columns: 300px 1fr; gap: 16px; }
+    .section h2 { margin: 0 0 8px; font-size: 22px; color: #0f7c86; }
+    .lead { margin: 0 0 14px; color: var(--muted); line-height: 1.8; font-size: 14px; }
+    .side-list, .quick-grid, .stats-grid { display: grid; gap: 10px; }
+    .quick-grid, .stats-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .side-item, .quick-btn, .stat-box { padding: 12px 14px; border: 1px solid var(--line); background: rgba(255,255,255,.58); border-radius: 16px; color: var(--text); }
+    .quick-btn, .side-item { cursor: pointer; }
+    .station-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; }
+    .station-card { position: relative; padding: 16px; border-radius: 22px; border: 1px solid var(--line); background: var(--panel2); min-height: 238px; overflow: hidden; }
+    .station-card::before {
+      content: ""; position: absolute; inset: 0; background: linear-gradient(135deg, rgba(255,194,120,.22), rgba(255,240,182,.18), rgba(80,222,214,.14)); pointer-events: none;
+    }
+    .station-card > * { position: relative; z-index: 1; }
+    .station-card.is-playing { border-color: rgba(255,111,169,.45); box-shadow: 0 0 0 1px rgba(255,111,169,.14), 0 14px 28px rgba(255,111,169,.10); }
+    .station-card.is-playing::after {
+      content: "正在播放 ✦"; position: absolute; top: 12px; right: 12px; padding: 6px 10px; border-radius: 999px; background: rgba(255,138,80,.14); border: 1px solid rgba(255,138,80,.3); font-size: 12px; font-weight: 700; color: #d8642d;
+    }
+    .station-top { display: grid; grid-template-columns: 54px 1fr auto; gap: 12px; align-items: start; margin-bottom: 10px; }
+    .station-avatar { width: 54px; height: 54px; border-radius: 18px; }
+    .station-name { font-size: 18px; font-weight: 700; line-height: 1.4; }
+    .station-meta, .small { color: var(--muted); font-size: 13px; line-height: 1.7; }
+    .pagination { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); gap: 10px; flex-wrap: wrap; }
+    .empty { text-align: center; padding: 28px 16px; color: var(--muted); border: 1px dashed var(--line); border-radius: 16px; background: rgba(255,255,255,.4); }
+    .hidden { display: none !important; }
+    .lang-panel { max-height: 420px; overflow: auto; padding-right: 4px; }
+    .lang-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+    .lang-chip {
+      text-align: left; min-height: 40px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.56); color: var(--text); padding: 8px 10px; cursor: pointer; font-size: 13px;
+    }
+    .lang-chip.active { border-color: rgba(255,111,169,.42); background: rgba(255,111,169,.12); }
+    .toolbar-note { color: var(--muted); font-size: 12px; }
+    @media (max-width: 1080px) {
+      .hero, .main-layout, .station-grid, .lang-grid { grid-template-columns: 1fr; }
+      .quick-grid, .stats-grid { grid-template-columns: 1fr; }
+      .input, .select, .select.wide { width: 100%; }
+      .player-top { grid-template-columns: 72px 1fr; }
+      .player-actions { grid-column: 1 / -1; justify-content: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <section class="hero">
+      <div class="hero-main card">
+        <h1>golbal radio</h1>
+        <div class="subtitle">
+          夏威夷风格全球电台中心：保留全球电台框架，支持多语言目录、动态国家筛选、A-Z 排序、可播放流筛选，以及一键收藏到“我的喜欢”。
+        </div>
+        <div class="hero-tags">
+          <span class="tag">100+语言目录</span>
+          <span class="tag">动态国家筛选</span>
+          <span class="tag">A-Z 排序</span>
+          <span class="tag">一键收藏</span>
+          <span class="tag">收藏本地保存</span>
+        </div>
+
+        <div class="player-shell">
+          <div class="player-top">
+            <div class="station-logo" id="logoBox">R</div>
+            <div>
+              <div class="small">当前播放</div>
+              <div class="station-name" id="nowName">尚未播放</div>
+              <div class="station-meta" id="nowDesc">先选择语言或国家，再点击任意电台开始播放。</div>
+              <div class="meta-row" style="margin-top:8px;">
+                <span class="badge" id="nowCodec">MP3/AAC/HLS</span>
+                <span class="badge" id="nowBitrate">-- kbps</span>
+                <span class="badge" id="nowCountry">Global</span>
+                <span class="badge" id="nowLanguage">多语言</span>
+              </div>
+            </div>
+            <div class="player-actions">
+              <button class="fav-btn" id="currentFavBtn" type="button">🤍 一键收藏</button>
+              <button class="tab-btn" id="goFavoritesBtn" type="button">进入我的喜欢</button>
+            </div>
+          </div>
+          <audio id="audio" controls preload="none" crossorigin="anonymous"></audio>
+          <div class="status" id="playerStatus">正在准备全球电台列表...</div>
+        </div>
+      </div>
+
+      <aside class="hero-side card">
+        <div>
+          <div class="small">快速频道</div>
+          <div class="quick-grid" id="quickPresets"></div>
+        </div>
+        <div style="margin-top:14px;">
+          <div class="small">当前统计</div>
+          <div class="stats-grid" id="statsGrid"></div>
+        </div>
+      </aside>
+    </section>
+
+    <section class="section card">
+      <h2>全球多语言直播电台</h2>
+      <p class="lead">按语言、国家、格式、名称搜索。系统会优先保留可直接播放的 MP3 / AAC / HLS 音频流，并且国家列表会根据当前抓到的电台自动生成；没有电台的国家会自动移除。</p>
+      <div class="toolbar">
+        <input id="searchInput" class="input" placeholder="搜索电台，例如 NHK、BBC、KBS、Tokyo、Seoul" />
+        <select id="languageFilter" class="select wide"></select>
+        <select id="countryFilter" class="select"></select>
+        <select id="codecFilter" class="select">
+          <option value="all">全部格式</option>
+          <option value="MP3">MP3</option>
+          <option value="AAC">AAC</option>
+          <option value="HLS">HLS</option>
+        </select>
+        <select id="sortFilter" class="select">
+          <option value="az">名称 A-Z</option>
+          <option value="za">名称 Z-A</option>
+          <option value="country">按国家</option>
+          <option value="id">编号顺序</option>
+        </select>
+        <select id="favFilter" class="select">
+          <option value="all">全部频道</option>
+          <option value="favorites">只看收藏</option>
+        </select>
+      </div>
+      <div class="toolbar2" style="margin-top:10px; align-items:center;">
+        <button class="btn" id="reloadBtn" type="button">重新加载</button>
+        <button class="btn" id="resetBtn" type="button">重置筛选</button>
+        <span class="toolbar-note" id="selectionNote">当前：Global / 英文</span>
+      </div>
+    </section>
+
+    <div class="main-layout">
+      <aside>
+        <section class="section card">
+          <h2>快捷筛选</h2>
+          <p class="lead">点击即可切换热门语言、新闻台、音乐台或喜欢页面，整体采用夏威夷海岛度假视觉。</p>
+          <div class="side-list">
+            <button class="side-btn" data-preset="english" type="button">英文电台</button>
+            <button class="side-btn" data-preset="chinese" type="button">中文电台</button>
+            <button class="side-btn" data-preset="japanese" type="button">日文电台</button>
+            <button class="side-btn" data-preset="korean" type="button">韩文电台</button>
+            <button class="side-btn" data-preset="spanish" type="button">西班牙语电台</button>
+            <button class="side-btn" data-preset="arabic" type="button">阿拉伯语电台</button>
+            <button class="side-btn" data-preset="malay" type="button">马来语电台</button>
+            <button class="side-btn" data-preset="thai" type="button">泰语电台</button>
+            <button class="side-btn" data-preset="hindi" type="button">印地语电台</button>
+            <button class="side-btn" data-preset="news" type="button">新闻台</button>
+            <button class="side-btn" data-preset="music" type="button">音乐台</button>
+            <button class="side-btn" data-preset="favorites" type="button">我的喜欢</button>
+          </div>
+        </section>
+
+        <section class="section card">
+          <h2>语言目录</h2>
+          <p class="lead">这里收录 100+ 语言分类，点击即可切换。</p>
+          <div class="lang-panel">
+            <div class="lang-grid" id="languageGrid"></div>
+          </div>
+        </section>
+
+        <section class="section card">
+          <h2>我的喜欢</h2>
+          <p class="lead">收藏会保存在本地浏览器里，刷新也不会丢。</p>
+          <div class="side-list" id="favoritesList"></div>
+        </section>
+      </aside>
+
+      <main>
+        <section class="section card">
+          <div class="tabs" style="margin-bottom:14px;">
+            <button class="tab-btn active" id="listTabBtn" type="button">电台列表</button>
+            <button class="tab-btn" id="favoritesTabBtn" type="button">喜欢页面</button>
+          </div>
+
+          <div id="listView">
+            <h2>电台列表</h2>
+            <p class="lead">只显示当前语言/国家下筛选后的可播放流。默认按 A-Z 排序。</p>
+            <div class="station-grid" id="stationGrid"></div>
+            <div id="emptyState" class="empty hidden">没有匹配结果。</div>
+            <div class="pagination">
+              <div id="pageInfo" class="small">第 1 页 / 共 1 页</div>
+              <div class="actions">
+                <button class="ghost-btn" id="prevPage" type="button">上一页</button>
+                <button class="ghost-btn" id="nextPage" type="button">下一页</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="favoritesView" class="hidden">
+            <h2>喜欢页面</h2>
+            <p class="lead">这里显示全部已收藏电台。可以直接播放，也可以取消收藏。</p>
+            <div class="station-grid" id="favoritesGrid"></div>
+            <div id="favoritesEmpty" class="empty hidden">你还没有加入喜欢的电台。</div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEYS = { favorites: 'multi_radio_favorites_v4' };
+    const API_BASE = 'https://de1.api.radio-browser.info/json/stations/search';
+    const perPage = 12;
+    let stations = [];
+    let filteredStations = [];
+    let currentPage = 1;
+    let currentStation = null;
+    let hls = null;
+    let playToken = 0;
+
+    const LANGUAGES = [
+      ['english','英文 / English'],['chinese','中文 / Chinese'],['japanese','日文 / Japanese'],['korean','韩文 / Korean'],['spanish','西班牙语 / Spanish'],['arabic','阿拉伯语 / Arabic'],['french','法语 / French'],['german','德语 / German'],['portuguese','葡萄牙语 / Portuguese'],['russian','俄语 / Russian'],
+      ['hindi','印地语 / Hindi'],['malay','马来语 / Malay'],['thai','泰语 / Thai'],['indonesian','印尼语 / Indonesian'],['urdu','乌尔都语 / Urdu'],['bengali','孟加拉语 / Bengali'],['punjabi','旁遮普语 / Punjabi'],['tamil','泰米尔语 / Tamil'],['telugu','泰卢固语 / Telugu'],['marathi','马拉地语 / Marathi'],
+      ['gujarati','古吉拉特语 / Gujarati'],['kannada','卡纳达语 / Kannada'],['malayalam','马拉雅拉姆语 / Malayalam'],['nepali','尼泊尔语 / Nepali'],['sinhala','僧伽罗语 / Sinhala'],['persian','波斯语 / Persian'],['turkish','土耳其语 / Turkish'],['vietnamese','越南语 / Vietnamese'],['italian','意大利语 / Italian'],['dutch','荷兰语 / Dutch'],
+      ['polish','波兰语 / Polish'],['ukrainian','乌克兰语 / Ukrainian'],['romanian','罗马尼亚语 / Romanian'],['greek','希腊语 / Greek'],['swedish','瑞典语 / Swedish'],['norwegian','挪威语 / Norwegian'],['danish','丹麦语 / Danish'],['finnish','芬兰语 / Finnish'],['czech','捷克语 / Czech'],['slovak','斯洛伐克语 / Slovak'],
+      ['hungarian','匈牙利语 / Hungarian'],['bulgarian','保加利亚语 / Bulgarian'],['serbian','塞尔维亚语 / Serbian'],['croatian','克罗地亚语 / Croatian'],['bosnian','波斯尼亚语 / Bosnian'],['slovenian','斯洛文尼亚语 / Slovenian'],['albanian','阿尔巴尼亚语 / Albanian'],['macedonian','马其顿语 / Macedonian'],['lithuanian','立陶宛语 / Lithuanian'],['latvian','拉脱维亚语 / Latvian'],
+      ['estonian','爱沙尼亚语 / Estonian'],['hebrew','希伯来语 / Hebrew'],['amharic','阿姆哈拉语 / Amharic'],['swahili','斯瓦希里语 / Swahili'],['afrikaans','南非语 / Afrikaans'],['zulu','祖鲁语 / Zulu'],['xhosa','科萨语 / Xhosa'],['yoruba','约鲁巴语 / Yoruba'],['igbo','伊博语 / Igbo'],['hausa','豪萨语 / Hausa'],
+      ['somali','索马里语 / Somali'],['oromo','奥罗莫语 / Oromo'],['tigrinya','提格里尼亚语 / Tigrinya'],['tagalog','他加禄语 / Tagalog'],['filipino','菲律宾语 / Filipino'],['khmer','高棉语 / Khmer'],['lao','老挝语 / Lao'],['burmese','缅甸语 / Burmese'],['mongolian','蒙古语 / Mongolian'],['kazakh','哈萨克语 / Kazakh'],
+      ['uzbek','乌兹别克语 / Uzbek'],['kyrgyz','吉尔吉斯语 / Kyrgyz'],['tajik','塔吉克语 / Tajik'],['pashto','普什图语 / Pashto'],['azerbaijani','阿塞拜疆语 / Azerbaijani'],['armenian','亚美尼亚语 / Armenian'],['georgian','格鲁吉亚语 / Georgian'],['catalan','加泰罗尼亚语 / Catalan'],['basque','巴斯克语 / Basque'],['galician','加利西亚语 / Galician'],
+      ['irish','爱尔兰语 / Irish'],['welsh','威尔士语 / Welsh'],['scottish gaelic','苏格兰盖尔语 / Scottish Gaelic'],['icelandic','冰岛语 / Icelandic'],['maltese','马耳他语 / Maltese'],['luxembourgish','卢森堡语 / Luxembourgish'],['belarusian','白俄罗斯语 / Belarusian'],['moldovan','摩尔多瓦语 / Moldovan'],['sundanese','巽他语 / Sundanese'],['javanese','爪哇语 / Javanese'],
+      ['balinese','巴厘语 / Balinese'],['madurese','马都拉语 / Madurese'],['maori','毛利语 / Maori'],['samoan','萨摩亚语 / Samoan'],['tongan','汤加语 / Tongan'],['fijian','斐济语 / Fijian'],['papiamento','帕皮阿门托语 / Papiamento'],['creole','克里奥尔语 / Creole'],['latin','拉丁语 / Latin'],['esperanto','世界语 / Esperanto'],
+      ['occitan','奥克语 / Occitan'],['breton','布列塔尼语 / Breton'],['frisian','弗里斯兰语 / Frisian'],['kurdish','库尔德语 / Kurdish'],['assamese','阿萨姆语 / Assamese'],['odia','奥里亚语 / Odia'],['konkani','孔卡尼语 / Konkani'],['manipuri','曼尼普尔语 / Manipuri'],['sanskrit','梵语 / Sanskrit'],['quechua','克丘亚语 / Quechua']
+    ];
+
+    const LANGUAGE_LABELS = Object.fromEntries(LANGUAGES);
+
+    function displayCountryName(country = '') {
+      return COUNTRY_LABEL_MAP[country] || country || 'Global';
+    }
+
+    const COUNTRY_LABEL_MAP = {
+      "Malaysia":"Malaysia 马来西亚","Singapore":"Singapore 新加坡","China":"China 中国","Taiwan":"Taiwan 中国台湾","Hong Kong":"Hong Kong 中国香港","Japan":"Japan 日本","South Korea":"South Korea 韩国","Thailand":"Thailand 泰国","India":"India 印度",
+      "Indonesia":"Indonesia 印度尼西亚","Philippines":"Philippines 菲律宾","Vietnam":"Vietnam 越南","United States":"United States 美国","United Kingdom":"United Kingdom 英国","Canada":"Canada 加拿大","Australia":"Australia 澳大利亚","New Zealand":"New Zealand 新西兰","France":"France 法国","Germany":"Germany 德国",
+      "Spain":"Spain 西班牙","Portugal":"Portugal 葡萄牙","Italy":"Italy 意大利","Netherlands":"Netherlands 荷兰","Belgium":"Belgium 比利时","Switzerland":"Switzerland 瑞士","Austria":"Austria 奥地利","Turkey":"Turkey 土耳其","Saudi Arabia":"Saudi Arabia 沙特","United Arab Emirates":"UAE 阿联酋",
+      "Egypt":"Egypt 埃及","South Africa":"South Africa 南非","Nigeria":"Nigeria 尼日利亚","Kenya":"Kenya 肯尼亚","Brazil":"Brazil 巴西","Mexico":"Mexico 墨西哥","Argentina":"Argentina 阿根廷","Chile":"Chile 智利","Russia":"Russia 俄罗斯","Ukraine":"Ukraine 乌克兰"
+    };
+
+    const LANGUAGE_QUERIES = {
+      english: [{ language: 'english', languageExact: 'true' }, { country: 'United States' }, { country: 'United Kingdom' }],
+      chinese: [{ language: 'chinese', languageExact: 'true' }, { language: 'mandarin' }, { language: 'cantonese' }],
+      japanese: [{ language: 'japanese', languageExact: 'true' }, { country: 'Japan' }, { name: 'NHK' }],
+      korean: [{ language: 'korean', languageExact: 'true' }, { language: 'korea' }, { country: 'South Korea' }],
+      spanish: [{ language: 'spanish', languageExact: 'true' }, { country: 'Spain' }, { country: 'Mexico' }],
+      arabic: [{ language: 'arabic', languageExact: 'true' }, { country: 'Saudi Arabia' }, { country: 'Egypt' }],
+      malay: [{ language: 'malay', languageExact: 'true' }, { language: 'bahasa melayu' }, { country: 'Malaysia' }, { country: 'Brunei Darussalam' }],
+      thai: [{ language: 'thai', languageExact: 'true' }, { country: 'Thailand' }],
+      hindi: [{ language: 'hindi', languageExact: 'true' }, { country: 'India' }],
+      indonesian: [{ language: 'indonesian', languageExact: 'true' }, { language: 'bahasa indonesia' }, { country: 'Indonesia' }],
+      tamil: [{ language: 'tamil', languageExact: 'true' }, { country: 'India' }, { country: 'Sri Lanka' }],
+      filipino: [{ language: 'filipino', languageExact: 'true' }, { language: 'tagalog' }, { country: 'Philippines' }]
+    };
+
+    const audio = document.getElementById('audio');
+    const nowName = document.getElementById('nowName');
+    const nowDesc = document.getElementById('nowDesc');
+    const nowCodec = document.getElementById('nowCodec');
+    const nowBitrate = document.getElementById('nowBitrate');
+    const nowCountry = document.getElementById('nowCountry');
+    const nowLanguage = document.getElementById('nowLanguage');
+    const logoBox = document.getElementById('logoBox');
+    const playerStatus = document.getElementById('playerStatus');
+    const currentFavBtn = document.getElementById('currentFavBtn');
+    const goFavoritesBtn = document.getElementById('goFavoritesBtn');
+    const stationGrid = document.getElementById('stationGrid');
+    const favoritesGrid = document.getElementById('favoritesGrid');
+    const favoritesList = document.getElementById('favoritesList');
+    const favoritesEmpty = document.getElementById('favoritesEmpty');
+    const statsGrid = document.getElementById('statsGrid');
+    const quickEl = document.getElementById('quickPresets');
+    const searchInput = document.getElementById('searchInput');
+    const languageFilter = document.getElementById('languageFilter');
+    const countryFilter = document.getElementById('countryFilter');
+    const codecFilter = document.getElementById('codecFilter');
+    const sortFilter = document.getElementById('sortFilter');
+    const favFilter = document.getElementById('favFilter');
+    const emptyState = document.getElementById('emptyState');
+    const pageInfo = document.getElementById('pageInfo');
+    const prevPage = document.getElementById('prevPage');
+    const nextPage = document.getElementById('nextPage');
+    const reloadBtn = document.getElementById('reloadBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const listTabBtn = document.getElementById('listTabBtn');
+    const favoritesTabBtn = document.getElementById('favoritesTabBtn');
+    const listView = document.getElementById('listView');
+    const favoritesView = document.getElementById('favoritesView');
+    const languageGrid = document.getElementById('languageGrid');
+    const selectionNote = document.getElementById('selectionNote');
+
+    function escapeHtml(str = '') {
+      return String(str).replace(/[&<>"']/g, s => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[s]));
+    }
+    function normalizeText(str = '') {
+      return String(str).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+    }
+    function stationLetter(name = '') {
+      const clean = normalizeText(name);
+      const first = clean.charAt(0).toUpperCase();
+      return /[A-Z]/.test(first) ? first : '#';
+    }
+    function compareStationName(a, b) {
+      const an = normalizeText(a?.name || '');
+      const bn = normalizeText(b?.name || '');
+      const al = stationLetter(a?.name || '');
+      const bl = stationLetter(b?.name || '');
+      if (al === '#' && bl !== '#') return 1;
+      if (al !== '#' && bl === '#') return -1;
+      return an.localeCompare(bn, 'en', { sensitivity: 'base', numeric: true }) || (a.id - b.id);
+    }
+    function languageLabel(lang = '') {
+      return LANGUAGE_LABELS[lang] || lang || '多语言';
+    }
+    function typeGuess(tags = '') {
+      const t = String(tags).toLowerCase();
+      return (t.includes('news') || t.includes('talk') || t.includes('public') || t.includes('information')) ? '新闻台' : '音乐台';
+    }
+    function getFavorites() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.favorites) || '[]'); } catch { return []; }
+    }
+    function setFavorites(list) {
+      localStorage.setItem(STORAGE_KEYS.favorites, JSON.stringify(list));
+    }
+    function isFavorite(source) {
+      return getFavorites().some(item => item.source === source);
+    }
+    function isCurrentStation(station) {
+      return !!(currentStation && station && currentStation.source === station.source);
+    }
+    function renderCountryFilter(preserveValue = true) {
+      const previous = preserveValue ? (countryFilter.value || 'all') : 'all';
+      const counts = new Map();
+      stations.forEach(station => {
+        const country = (station.country || '').trim();
+        if (!country) return;
+        counts.set(country, (counts.get(country) || 0) + 1);
+      });
+      const countries = [...counts.entries()]
+        .filter(([, count]) => count > 0)
+        .sort((a, b) => normalizeText(a[0]).localeCompare(normalizeText(b[0]), 'en', { sensitivity: 'base' }));
+      countryFilter.innerHTML = ['<option value="all">全部国家（自动筛选）</option>']
+        .concat(countries.map(([country, count]) => `<option value="${escapeHtml(country)}">${escapeHtml(COUNTRY_LABEL_MAP[country] || country)} · ${count}</option>`))
+        .join('');
+      countryFilter.value = [...counts.keys()].includes(previous) ? previous : 'all';
+    }
+    function populateFilters() {
+      languageFilter.innerHTML = LANGUAGES.map(([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`).join('');
+      languageFilter.value = 'english';
+      renderCountryFilter(false);
+    }
+    function renderLanguageGrid() {
+      const active = languageFilter.value;
+      languageGrid.innerHTML = LANGUAGES.map(([value, label]) => `
+        <button class="lang-chip ${value === active ? 'active' : ''}" data-lang="${escapeHtml(value)}" type="button">${escapeHtml(label)}</button>
+      `).join('');
+      languageGrid.querySelectorAll('.lang-chip').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          languageFilter.value = btn.dataset.lang;
+          currentPage = 1;
+          await initApp();
+        });
+      });
+    }
+    function updateCurrentFavButton() {
+      if (!currentStation) {
+        currentFavBtn.innerHTML = '🤍 一键收藏';
+        currentFavBtn.classList.remove('active');
+        return;
+      }
+      const fav = isFavorite(currentStation.source);
+      currentFavBtn.innerHTML = fav ? '❤️ 已在喜欢' : '🤍 一键收藏';
+      currentFavBtn.classList.toggle('active', fav);
+    }
+    function destroyHls() {
+      if (hls) { hls.destroy(); hls = null; }
+    }
+    function updateNowPlaying(station) {
+      currentStation = station;
+      logoBox.textContent = stationLetter(station.name);
+      nowName.textContent = station.name;
+      nowDesc.textContent = `${station.desc}｜${languageLabel(station.language)}`;
+      nowCodec.textContent = station.codec;
+      nowBitrate.textContent = `${station.bitrate || 0} kbps`;
+      nowCountry.textContent = displayCountryName(station.country || 'Global');
+      nowLanguage.textContent = languageLabel(station.language);
+      updateCurrentFavButton();
+    }
+    function showView(view) {
+      const showFavorites = view === 'favorites';
+      listView.classList.toggle('hidden', showFavorites);
+      favoritesView.classList.toggle('hidden', !showFavorites);
+      listTabBtn.classList.toggle('active', !showFavorites);
+      favoritesTabBtn.classList.toggle('active', showFavorites);
+      if (showFavorites) renderFavoritesPage();
+    }
+    function toggleFavorite(station, switchToFavorites = false) {
+      if (!station || !station.source) return;
+      const list = getFavorites();
+      const idx = list.findIndex(item => item.source === station.source);
+      if (idx >= 0) list.splice(idx, 1);
+      else list.unshift(station);
+      setFavorites(list.slice(0, 500));
+      updateCurrentFavButton();
+      renderFavorites();
+      renderFavoritesPage();
+      renderStations();
+      renderStats();
+      if (switchToFavorites) showView('favorites');
+    }
+    async function playStation(station) {
+      const token = ++playToken;
+      updateNowPlaying(station);
+      playerStatus.textContent = `正在切换到：${station.name}`;
+      renderStations();
+      renderFavoritesPage();
+      try {
+        destroyHls();
+        audio.pause();
+        audio.currentTime = 0;
+        audio.removeAttribute('src');
+        audio.load();
+        await new Promise(r => setTimeout(r, 60));
+        if (token !== playToken) return;
+        if (station.codec === 'HLS') {
+          if (audio.canPlayType('application/vnd.apple.mpegurl')) {
+            audio.src = station.source;
+            audio.load();
+          } else if (window.Hls && Hls.isSupported()) {
+            hls = new Hls({ enableWorker: true, lowLatencyMode: true, backBufferLength: 30 });
+            hls.loadSource(station.source);
+            hls.attachMedia(audio);
+            await new Promise((resolve, reject) => {
+              hls.on(Hls.Events.MANIFEST_PARSED, resolve);
+              hls.on(Hls.Events.ERROR, (_, data) => { if (data && data.fatal) reject(new Error('HLS error')); });
+            });
+          } else {
+            throw new Error('HLS unsupported');
+          }
+        } else {
+          audio.src = station.source;
+          audio.load();
+        }
+        if (token !== playToken) return;
+        const p = audio.play();
+        if (p && typeof p.then === 'function') await p;
+        if (token !== playToken) return;
+        playerStatus.textContent = `已开始播放：${station.name}`;
+      } catch {
+        if (token !== playToken) return;
+        playerStatus.textContent = `已切换到 ${station.name}，但浏览器未自动播放。请点播放器播放键。`;
+      }
+      renderStations();
+      renderFavorites();
+      renderFavoritesPage();
+    }
+    audio.addEventListener('playing', () => { if (currentStation) playerStatus.textContent = `已开始播放：${currentStation.name}`; renderStations(); renderFavoritesPage(); });
+    audio.addEventListener('pause', () => { renderStations(); renderFavoritesPage(); });
+    audio.addEventListener('ended', () => { renderStations(); renderFavoritesPage(); });
+    audio.addEventListener('error', () => { playerStatus.textContent = '当前音频源播放失败，可能是源站临时失效或被浏览器限制。'; renderStations(); renderFavoritesPage(); });
+
+    function normalizeStation(item, index, lang) {
+      const codec = item.hls === 1 ? 'HLS' : (String(item.codec || 'MP3').toUpperCase().includes('AAC') ? 'AAC' : String(item.codec || 'MP3').toUpperCase());
+      const languageResolved = lang || normalizeText((item.language || '').split(',')[0]);
+      return {
+        id: index + 1,
+        name: item.name || `Station ${index + 1}`,
+        source: item.url_resolved || item.url,
+        codec,
+        bitrate: Number(item.bitrate || 0),
+        country: item.country || 'Global',
+        tags: item.tags || '',
+        language: languageResolved,
+        type: typeGuess(item.tags),
+        desc: `${displayCountryName(item.country || 'Global')}｜${typeGuess(item.tags)}｜${codec}｜${item.bitrate || 0}kbps`
+      };
+    }
+    function buildQuerySets(lang, country) {
+      const base = LANGUAGE_QUERIES[lang] ? [...LANGUAGE_QUERIES[lang]] : [{ language: lang, languageExact: 'true' }];
+      if (country && country !== 'all') {
+        base.unshift({ country, language: lang, hidebroken: 'true' });
+        base.push({ country, hidebroken: 'true' });
+      }
+      const fallbackCountries = ['United States','United Kingdom','Japan','South Korea','Malaysia','Singapore','India','Thailand','Indonesia','Philippines'];
+      if (country === 'all') fallbackCountries.forEach(c => base.push({ country: c, hidebroken: 'true' }));
+      base.push({ language: lang, hidebroken: 'true', order: 'clickcount', reverse: 'true' });
+      return base;
+    }
+    async function fetchStations() {
+      const lang = languageFilter.value || 'english';
+      const country = countryFilter.value || 'all';
+      selectionNote.textContent = `当前：${country === 'all' ? '自动显示有台国家' : country} / ${languageLabel(lang)}`;
+      playerStatus.textContent = `正在加载 ${languageLabel(lang)}${country !== 'all' ? ' · ' + country : ''} ...`;
+      const querySets = buildQuerySets(lang, country);
+      const limit = ['japanese','korean','english','spanish','arabic','chinese'].includes(lang) ? 2200 : 1200;
+      const requestSets = querySets.map(q => {
+        const params = new URLSearchParams({ hidebroken: 'true', order: 'clickcount', reverse: 'true', limit: String(limit), ...q });
+        return fetch(`${API_BASE}?${params.toString()}`, { headers: { 'Content-Type': 'application/json' } })
+          .then(r => r.ok ? r.json() : [])
+          .catch(() => []);
+      });
+      const results = await Promise.all(requestSets);
+      const raw = results.flat();
+      const filtered = raw.filter(item => {
+        const url = String(item.url_resolved || item.url || '').trim().toLowerCase();
+        const codec = String(item.codec || '').toLowerCase();
+        const isHttp = /^https?:\/\//.test(url);
+        const notPlaylist = !url.includes('.pls') && !url.includes('.xspf');
+        const directLike = item.hls === 1 || codec === 'mp3' || codec === 'aac' || codec === 'aac+' || codec === 'ogg' || url.includes('.mp3') || url.includes('.aac') || url.includes('.m3u8');
+        const looksWebpage = url.includes('youtube.com') || url.includes('tunein.com') || url.includes('iheart.com') || url.includes('bbc.co.uk/sounds') || url.includes('one.npr.org');
+        const checkOk = Number(item.lastcheckok) === 1 || Number(item.lastcheckok) === 0;
+        const countryOk = country === 'all' || String(item.country || '').toLowerCase() === String(country).toLowerCase();
+        return isHttp && notPlaylist && directLike && !looksWebpage && checkOk && countryOk;
+      });
+      const uniq = [];
+      const seen = new Set();
+      for (const item of filtered) {
+        const key = `${normalizeText(item.name || '')}__${normalizeText(item.url_resolved || item.url || '')}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        uniq.push(item);
+        if (uniq.length >= 1600) break;
+      }
+      stations = uniq.map((item, idx) => normalizeStation(item, idx, lang)).sort(compareStationName).map((item, idx) => ({ ...item, id: idx + 1 }));
+      renderCountryFilter(true);
+      const activeCountry = countryFilter.value || 'all';
+      playerStatus.textContent = `已载入 ${stations.length} 个 ${languageLabel(lang)}${activeCountry !== 'all' ? ' · ' + activeCountry : ''} 电台，已按 A-Z 排序；没有频道的国家已自动隐藏。`;
+    }
+    function renderQuickPresets() {
+      const picks = stations.slice(0, 4);
+      quickEl.innerHTML = picks.length ? picks.map(station => `
+        <button class="quick-btn" data-id="${station.id}" type="button">
+          <strong>${escapeHtml(station.name)}</strong>
+          <div class="small">${escapeHtml(station.codec)} · ${escapeHtml(displayCountryName(station.country))}</div>
+        </button>
+      `).join('') : '<div class="empty">暂无快捷电台</div>';
+      quickEl.querySelectorAll('.quick-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const station = stations.find(s => s.id === Number(btn.dataset.id));
+          if (station) playStation(station);
+        });
+      });
+    }
+    function renderStats() {
+      const currentLang = languageFilter.value || 'english';
+      const currentCountry = countryFilter.value || 'all';
+      const favorites = getFavorites().filter(s => currentCountry === 'all' ? true : s.country === currentCountry).length;
+      const news = stations.filter(s => s.type === '新闻台').length;
+      const music = stations.filter(s => s.type === '音乐台').length;
+      statsGrid.innerHTML = `
+        <div class="stat-box"><strong>${stations.length}</strong><div class="small">当前结果</div></div>
+        <div class="stat-box"><strong>${favorites}</strong><div class="small">收藏数量</div></div>
+        <div class="stat-box"><strong>${news}</strong><div class="small">新闻台</div></div>
+        <div class="stat-box"><strong>${music}</strong><div class="small">音乐台</div></div>
+      `;
+    }
+    function renderFavorites() {
+      const list = [...getFavorites()].sort(compareStationName);
+      favoritesList.innerHTML = list.length ? list.slice(0, 30).map(item => `
+        <div class="side-item" data-source="${escapeHtml(item.source)}">
+          <strong>${escapeHtml(item.name)} <span class="chip">❤️ 喜欢</span></strong>
+          <div class="small">${stationLetter(item.name)} · ${escapeHtml(item.codec)} · ${escapeHtml(displayCountryName(item.country))} · ${escapeHtml(languageLabel(item.language))}</div>
+        </div>
+      `).join('') : `<div class="empty">还没有喜欢的电台</div>`;
+      favoritesList.querySelectorAll('.side-item').forEach(el => {
+        el.addEventListener('click', () => {
+          const station = stations.find(s => s.source === el.dataset.source) || getFavorites().find(s => s.source === el.dataset.source);
+          if (station) playStation(station);
+        });
+      });
+    }
+    function getAllFavorites() {
+      return getFavorites();
+    }
+    function renderFavoritesPage() {
+      const list = [...getAllFavorites()].sort(compareStationName);
+      favoritesGrid.innerHTML = list.map(station => `
+        <article class="station-card ${isCurrentStation(station) ? 'is-playing' : ''}">
+          <div class="station-top">
+            <div class="station-avatar">${stationLetter(station.name)}</div>
+            <div>
+              <div class="station-name">${escapeHtml(station.name)} ${isCurrentStation(station) ? '<span class="chip">当前电台</span>' : ''}</div>
+              <div class="station-meta">${escapeHtml(station.desc)}</div>
+            </div>
+            <button class="fav-btn active" data-action="favorite" data-source="${escapeHtml(station.source)}" type="button">❤️ 已收藏</button>
+          </div>
+          <div class="pill-row">
+            <span class="pill">${escapeHtml(station.codec)}</span>
+            <span class="pill">${escapeHtml(displayCountryName(station.country))}</span>
+            <span class="pill">${escapeHtml(languageLabel(station.language))}</span>
+          </div>
+          <div class="actions">
+            <button class="play-btn" data-action="play" data-source="${escapeHtml(station.source)}" type="button">${isCurrentStation(station) ? '继续播放' : '点击播放'}</button>
+          </div>
+        </article>
+      `).join('');
+      favoritesEmpty.classList.toggle('hidden', list.length > 0);
+      favoritesGrid.classList.toggle('hidden', list.length === 0);
+      favoritesGrid.querySelectorAll('button').forEach(btn => {
+        if (btn.dataset.action === 'play') {
+          btn.addEventListener('click', () => {
+            const station = getAllFavorites().find(s => s.source === btn.dataset.source) || stations.find(s => s.source === btn.dataset.source);
+            if (station) playStation(station);
+          });
+        }
+        if (btn.dataset.action === 'favorite') {
+          btn.addEventListener('click', () => {
+            const station = getAllFavorites().find(s => s.source === btn.dataset.source) || stations.find(s => s.source === btn.dataset.source);
+            if (station) toggleFavorite(station, false);
+          });
+        }
+      });
+    }
+    function getFilteredStations() {
+      const keyword = searchInput.value.trim().toLowerCase();
+      const codec = codecFilter.value;
+      const favoriteMode = favFilter.value;
+      const sortMode = sortFilter.value;
+      const filtered = [...stations].filter(station => {
+        const hay = `${station.id} ${station.name} ${station.desc} ${station.codec} ${station.country} ${station.tags} ${station.language}`.toLowerCase();
+        const matchKeyword = !keyword || hay.includes(keyword);
+        const matchCodec = codec === 'all' || station.codec === codec;
+        const matchFav = favoriteMode === 'all' || isFavorite(station.source);
+        return matchKeyword && matchCodec && matchFav;
+      });
+      if (sortMode === 'za') return filtered.sort((a, b) => compareStationName(b, a));
+      if (sortMode === 'country') return filtered.sort((a, b) => normalizeText(a.country).localeCompare(normalizeText(b.country)) || compareStationName(a, b));
+      if (sortMode === 'id') return filtered.sort((a, b) => a.id - b.id);
+      return filtered.sort(compareStationName);
+    }
+    function renderStations() {
+      filteredStations = getFilteredStations();
+      const totalPages = Math.max(1, Math.ceil(filteredStations.length / perPage));
+      currentPage = Math.min(Math.max(1, currentPage), totalPages);
+      const start = (currentPage - 1) * perPage;
+      const pageList = filteredStations.slice(start, start + perPage);
+      stationGrid.innerHTML = pageList.map(station => `
+        <article class="station-card ${isCurrentStation(station) ? 'is-playing' : ''}">
+          <div class="station-top">
+            <div class="station-avatar">${stationLetter(station.name)}</div>
+            <div>
+              <div class="station-name">${escapeHtml(station.name)} ${isCurrentStation(station) ? '<span class="chip">当前电台</span>' : ''}</div>
+              <div class="station-meta">${escapeHtml(station.desc)}</div>
+            </div>
+            <button class="fav-btn ${isFavorite(station.source) ? 'active' : ''}" data-action="favorite" data-source="${escapeHtml(station.source)}" type="button">${isFavorite(station.source) ? '❤️ 已在喜欢' : '🤍 加入喜欢'}</button>
+          </div>
+          <div class="pill-row">
+            <span class="pill">${stationLetter(station.name)}</span>
+            <span class="pill">${escapeHtml(station.type)}</span>
+            <span class="pill">${escapeHtml(station.codec)}</span>
+            <span class="pill">${escapeHtml(displayCountryName(station.country))}</span>
+            <span class="pill">${escapeHtml(languageLabel(station.language))}</span>
+          </div>
+          <div class="actions">
+            <button class="play-btn" data-action="play" data-source="${escapeHtml(station.source)}" type="button">${isCurrentStation(station) ? '继续播放' : '点击播放'}</button>
+          </div>
+        </article>
+      `).join('');
+      emptyState.classList.toggle('hidden', pageList.length > 0);
+      const sortLabel = ({ az:'名称 A-Z', za:'名称 Z-A', country:'按国家', id:'编号顺序' }[sortFilter.value] || '名称 A-Z');
+      pageInfo.textContent = `第 ${currentPage} 页 / 共 ${totalPages} 页 · 共 ${filteredStations.length} 个频道 · ${sortLabel}`;
+      prevPage.disabled = currentPage === 1;
+      nextPage.disabled = currentPage === totalPages;
+      stationGrid.querySelectorAll('button').forEach(btn => {
+        if (btn.dataset.action === 'play') {
+          btn.addEventListener('click', () => {
+            const station = stations.find(s => s.source === btn.dataset.source);
+            if (station) playStation(station);
+          });
+        }
+        if (btn.dataset.action === 'favorite') {
+          btn.addEventListener('click', () => {
+            const station = stations.find(s => s.source === btn.dataset.source);
+            if (station) toggleFavorite(station, false);
+          });
+        }
+      });
+    }
+    async function applyPreset(preset) {
+      currentPage = 1;
+      searchInput.value = '';
+      codecFilter.value = 'all';
+      if (preset === 'favorites') {
+        favFilter.value = 'favorites';
+        showView('favorites');
+        renderStations();
+        renderFavoritesPage();
+        return;
+      }
+      showView('list');
+      favFilter.value = 'all';
+      if (LANGUAGE_LABELS[preset]) {
+        languageFilter.value = preset;
+        await initApp();
+        return;
+      }
+      if (preset === 'news') searchInput.value = 'news';
+      if (preset === 'music') searchInput.value = 'music';
+      renderStations();
+    }
+    async function initApp() {
+      try {
+        renderLanguageGrid();
+        await fetchStations();
+        renderQuickPresets();
+        renderStats();
+        renderFavorites();
+        renderStations();
+        renderFavoritesPage();
+        if (stations[0]) updateNowPlaying(stations[0]);
+      } catch {
+        playerStatus.textContent = '加载电台失败，请稍后再试。';
+      }
+    }
+
+    populateFilters();
+    renderLanguageGrid();
+
+    [searchInput, languageFilter, countryFilter, codecFilter, sortFilter, favFilter].forEach(el => {
+      el.addEventListener('input', () => {
+        currentPage = 1;
+        renderStations();
+        renderFavoritesPage();
+      });
+      el.addEventListener('change', async () => {
+        currentPage = 1;
+        if (el === languageFilter || el === countryFilter) await initApp();
+        else { renderStations(); renderFavoritesPage(); }
+      });
+    });
+    prevPage.addEventListener('click', () => { if (currentPage > 1) { currentPage--; renderStations(); } });
+    nextPage.addEventListener('click', () => { const totalPages = Math.max(1, Math.ceil(filteredStations.length / perPage)); if (currentPage < totalPages) { currentPage++; renderStations(); } });
+    resetBtn.addEventListener('click', async () => {
+      searchInput.value = '';
+      languageFilter.value = 'english';
+      countryFilter.value = 'all';
+      codecFilter.value = 'all';
+      sortFilter.value = 'az';
+      favFilter.value = 'all';
+      currentPage = 1;
+      showView('list');
+      await initApp();
+    });
+    reloadBtn.addEventListener('click', async () => { await initApp(); });
+    document.querySelectorAll('.side-btn').forEach(btn => btn.addEventListener('click', async () => applyPreset(btn.dataset.preset)));
+    listTabBtn.addEventListener('click', () => showView('list'));
+    favoritesTabBtn.addEventListener('click', () => showView('favorites'));
+    goFavoritesBtn.addEventListener('click', () => showView('favorites'));
+    currentFavBtn.addEventListener('click', () => {
+      if (!currentStation) {
+        playerStatus.textContent = '请先播放一个电台，再点击一键收藏。';
+        return;
+      }
+      toggleFavorite(currentStation, true);
+      playerStatus.textContent = `喜欢状态已更新：${currentStation.name}`;
+    });
+
+    initApp();
+  </script>
+</body>
+</html>
